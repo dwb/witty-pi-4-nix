@@ -98,6 +98,7 @@ Options:
 | `enable` | `false` | Run the daemon at boot and install the `wittypi` tool. |
 | `package` | this flake's `wittypi4` | Package to use. |
 | `schedule` | `null` | Contents of `schedule.wpi`. `null` leaves it mutable. |
+| `updateRtcFromNetworkTime` | `services.timesyncd.enable` | Write the system time into the RTC once network time is synchronized. |
 | `beforeScript` | `""` | Commands run after boot, before the schedule is applied. |
 | `afterStartup` | `""` | Commands run after boot, once the schedule is applied. |
 | `beforeShutdown` | `""` | Commands run before the board-requested shutdown. |
@@ -147,8 +148,11 @@ next starts.
 
 - **I2C bus 1 must be enabled in the device tree.** The module sets
   `hardware.i2c.enable` (loads `i2c-dev`), but the Pi's I2C controller has to
-  be enabled separately, e.g. with nixos-hardware
-  (`hardware.raspberry-pi."4".i2c1.enable = true;`) or a device tree overlay.
+  be enabled separately: with the firmware's device tree, `dtparam=i2c_arm=on`
+  in `config.txt` (nixos-hardware:
+  `hardware.raspberry-pi.configtxt.settings.all.dtparam`); with the NixOS
+  generation's device tree, nixos-hardware's
+  `hardware.raspberry-pi."4".i2c1.enable = true;` or another overlay.
   Verify with `i2cdetect -y 1`; the board answers at `0x08`. The service
   waits for `/dev/i2c-1` to appear (up to systemd's device timeout) before
   starting.
@@ -159,8 +163,10 @@ next starts.
   here, since it cannot change units on NixOS. `systemd-timesyncd` stays
   under NixOS control and corrects the system clock when the network is up;
   set `services.timesyncd.enable = false;` to make the RTC the only time
-  source. The RTC itself is only updated through `wittypi` → "Synchronize
-  with network time".
+  source. With `updateRtcFromNetworkTime`, the `wittypi-rtc-sync` service
+  writes the system time into the RTC once `systemd-timesyncd` has
+  synchronized it, once per boot. Otherwise the RTC is only updated through
+  `wittypi` → "Synchronize with network time".
 - The service is not restarted by `nixos-rebuild switch`, since it performs
   one-off boot work (time sync, scheduling, the SYS_UP signal). New versions
   take effect at the next boot.
